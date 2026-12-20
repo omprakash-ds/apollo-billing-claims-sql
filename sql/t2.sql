@@ -1,0 +1,24 @@
+BEGIN;
+INSERT INTO billing_adjustment_ledger (
+    adjustment_id,
+    invoice_id,
+    patient_id,
+    adjustment_type,
+    amount,
+    approved_flag,
+    adjustment_ts,
+    note
+)
+SELECT
+    'ADJ-DEVELOPER-ROLLBACK',
+    i.invoice_id,
+    v.patient_id,
+    'TEMPORARY_REVIEW',
+    -500.00,
+    0,
+    '2026-07-05 14:15:00',
+    'Unapproved temporary write-off'
+FROM invoices i
+JOIN visits v ON i.visit_id = v.visit_id
+WHERE i.invoice_id = 'INV00002';
+ROLLBACK;

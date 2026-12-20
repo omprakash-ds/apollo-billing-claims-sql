@@ -1,32 +1,40 @@
-﻿# Apollo Hospitals Billing & Insurance Claims Control Layer
+# Apollo patient billing and insurance claims
 
-**Business Impact:** An automated SQL control layer that identifies unbilled clinical services, tracks rejected insurance claims, and flags unpaid invoices to prevent hospital revenue leakage. Built to enforce ledger integrity across 1,300+ medical encounters.
+A student case study using Python, SQLite and synthetic hospital records. The analysis asks which billing discrepancies need investigation and which claims require follow-up. It uses a fixed review date of 5 July 2026.
 
-## 📊 Key Audit Findings
-* **Unbilled Revenue Leak:** Identified **118 unbilled service lines** (8.82% of 1,338 total lines) worth **₹6,00,500** in recoverable charges.
-* **Insurer Rejection Variance:** PrimeCare recorded the highest observed rejection rate at **39.13%** (compared to Aarogya at 7.50%).
-* **Open Audit Exceptions:** Flagged **652 open exceptions** across unbilled services, claim-to-invoice mismatches (₹250 to ₹16,600 variance), and unpaid balances.
-* **Automated Validation:** 26 of 26 integrity, constraint, and reconciliation checks passed.
+[Open the notebook](notebooks/Apollo_Billing_Claims.ipynb) · [Run in Colab](https://colab.research.google.com/github/omprakash-ds/apollo-billing-claims-sql/blob/main/notebooks/Apollo_Billing_Claims.ipynb) · [Browse SQL](sql/)
 
-## 🛠️ Technical Implementation & Engineering Log
-While the base schema was provided, the core reconciliation logic and transaction handling were independently built and debugged:
-* **SQL & Data Modeling:** Multi-table `JOIN`s, Common Table Expressions (CTEs), Window Functions (`DENSE_RANK`, running totals), and `CHECK` constraints across a normalized 10-table schema.
-* **ACID Transactions (T1/T2):** Implemented strict `COMMIT` and `ROLLBACK` logic to ensure atomic updates across claims and invoices (preventing partial ledger updates during claim rejection tests).
-* **Exception Filtering (Q5):** Debugged and resolved edge cases in exception filtering to accurately isolate claim-to-invoice variance without triggering false positives.
-* **Python & API Integration:** REST API ingestion and CRUD lifecycle testing via `requests`, orchestrated with SQLite.
+## Findings from the exercise
 
-## 📁 Documentation & Execution
+The exception rules flagged 652 records across seven categories. A single invoice can trigger several checks, so adding their amounts would overstate potential losses.
 
-### 1. Schema Design
-*(Enforces PRIMARY KEY, FOREIGN KEY, and UNIQUE constraints, with deliberate denormalization of `insurer_id` on claims for audit query efficiency).*
+| Review queue | Flags |
+| --- | ---: |
+| Outstanding overdue invoices | 352 |
+| Delivered services without a bill | 118 |
+| Overdue open claims | 76 |
+| Rejected claims | 59 |
+| Missing claim submissions | 22 |
+| Claim amount mismatches | 13 |
+| Duplicate claim references | 12 |
 
-![ER Diagram](docs/er_diagram.png)
+The 118 unbilled service lines total ₹6,00,500 in charges. A billing analyst should check whether these services were invoiced elsewhere before raising a correction. The figure measures flagged charges, not recovered revenue.
 
-### 2. Validation Output
+## SQL review guide
 
-![Validation Dashboard](docs/dashboard.png)
+- [Schema](sql/schema.sql) defines ten core tables plus operational tables, foreign keys and indexes. Visit services use a composite key.
+- [Exception rules](sql/exceptions.sql) rebuild the exception table on a disposable exercise database.
+- [Outstanding balances](sql/q01.sql), [patient exception sets](sql/q05.sql) and [invoice reconciliation](sql/q08.sql) illustrate joins, aggregation and common table expressions.
+- [Insurer rankings](sql/q09.sql), [running totals](sql/q10.sql) and [latest claim updates](sql/q12.sql) use window functions.
+- [Follow-up report](sql/report.sql) groups open claim exceptions by insurer and severity.
+- [Commit](sql/t1.sql) and [rollback](sql/t2.sql) demonstrate the effect of two test ledger adjustments.
 
----
-### 🚀 Reproduce the Pipeline
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/omprakash-ds/apollo-billing-claims-sql/blob/main/notebooks/Apollo_Billing_Claims.ipynb)
+## Reproduce and verify
 
+1. Run the notebook setup through the exception engine in a fresh Colab runtime. The course setup generates synthetic records with seed 20260811 and recreates its own runtime folder. Use a disposable environment.
+2. Download the generated apollo_patient_billing_claims.db file. From a checkout of this repository, run `python verify.py /path/to/apollo_patient_billing_claims.db`.
+3. The [verifier](verify.py) opens the database read-only and tests an in-memory copy. It checks foreign keys, rebuilds exceptions, checks row counts for 13 queries and the 22-row follow-up report, then tests both transaction outcomes. It needs only the Python standard library.
+
+For the original synthetic fixture, the columns, row counts and first result rows of all 14 reports also matched the notebook expectations. These checks do not compare every result value. The schema alone contains no sample records.
+
+[ER diagram](docs/er_diagram.png) · [Course validation dashboard](docs/dashboard.png)
